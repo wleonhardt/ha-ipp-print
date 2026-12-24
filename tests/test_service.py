@@ -141,10 +141,12 @@ async def test_print_file_rejects_path_outside_allowlist(hass, tmp_path):
     f = tmp_path / "x.pdf"
     f.write_bytes(b"%PDF-")
     hass.config.allowlist_external_dirs = set()
-    with pytest.raises(ServiceValidationError, match="not allowed"):
+    with pytest.raises(ServiceValidationError, match="not allowed") as error:
         await hass.services.async_call(
             DOMAIN, "print_file", {"path": str(f)}, blocking=True
         )
+
+    assert "private" in str(error.value) and "www" not in str(error.value)
 
 
 async def test_print_file_missing_file(hass, tmp_path):
@@ -331,3 +333,33 @@ def test_file_read_rejects_special_files(tmp_path):
     os.mkfifo(path)
     with pytest.raises(ValueError, match="not a regular file"):
         integration._read_file_capped(str(path))
+
+
+@pytest.mark.parametrize("source", ["public", "alias", "private"])
+async def test_document_privacy_warning(hass, tmp_path, caplog, source):
+    await _setup(hass)
+    hass.config.config_dir = str(tmp_path)
+    hass.config.allowlist_external_dirs = {str(tmp_path)}
+    folder = tmp_path / ("www" if source != "private" else "www-private")
+    folder.mkdir()
+    path = folder / "confidential.pdf"
+    path.write_bytes(b"%PDF-1.7 hello")
+    if source == "alias":
+        alias = tmp_path / "alias.pdf"
+        alias.symlink_to(path)
+        path = alias
+    with patch.object(
+        integration.PrinterClient, "print_job", new=AsyncMock(return_value=OK_RESULT)
+    ) as submit, patch.object(JobCoordinator, "_ensure_poll_loop"):
+        await hass.services.async_call(
+            DOMAIN, "print_file", {"path": str(path)}, blocking=True
+        )
+    submit.assert_awaited_once()
+    warnings = [r.message for r in caplog.records if "Printing from www" in r.message]
+    assert len(warnings) == int(source != "private")
+    assert all("confidential" not in msg and str(path) not in msg for msg in warnings)
+
+
+def test_document_api_requires_authentication():
+    for view in (integration.PrintView, integration.CapabilitiesView, integration.CancelView):
+        assert view.requires_auth is True

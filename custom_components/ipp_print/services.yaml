@@ -6,7 +6,7 @@ print_file:
   fields:
     path:
       required: true
-      example: /config/www/report.pdf
+      example: /media/documents/report.pdf
       selector:
         text:
     document_format:

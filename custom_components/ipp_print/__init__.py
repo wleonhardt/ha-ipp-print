@@ -7,6 +7,7 @@ from datetime import timedelta
 import hashlib
 from inspect import signature
 import logging
+import os
 from pathlib import Path
 import re
 import stat
@@ -623,6 +624,14 @@ def _read_file_capped(path: str) -> bytes:
     return document
 
 
+def _public_input(hass: HomeAssistant, path: str) -> bool:
+    """Check both the supplied path and symlink target in the executor."""
+    web = Path(hass.config.path("www"))
+    return Path(os.path.abspath(path)).is_relative_to(web) or Path(path).resolve().is_relative_to(
+        web.resolve()
+    )
+
+
 async def _read_submission_file(hass: HomeAssistant, path: str) -> bytes:
     """Keep the slot until a canceled executor read really finishes."""
     job = hass.async_add_executor_job(_read_file_capped, path)
@@ -667,11 +676,15 @@ def _make_print_file_handler(hass: HomeAssistant):
         path = call.data[ATTR_PATH]
         if not await hass.async_add_executor_job(hass.config.is_allowed_path, path):
             raise ServiceValidationError(
-                f"path is not allowed: {path} — place the file under "
-                "www/ or a media dir, or add its directory to "
-                "allowlist_external_dirs"
+                "path is not allowed. Use a private media directory or add a private "
+                "folder to allowlist_external_dirs"
             )
         try:
+            if await hass.async_add_executor_job(_public_input, hass, path):
+                _LOGGER.warning(
+                    "Printing from www. Anyone with the URL can download the file without "
+                    "signing in. Move the document to a private folder and update the action"
+                )
             document = await _read_submission_file(hass, path)
         except FileNotFoundError as exc:
             raise ServiceValidationError(f"file not found: {path}") from exc

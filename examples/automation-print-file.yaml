@@ -1,5 +1,5 @@
 # Print a file from an automation with the ipp_print.print_file action.
-# The path must be under www/, a media dir, or allowlist_external_dirs.
+# Use a private media directory or a private folder in allowlist_external_dirs.
 alias: Print daily report
 triggers:
   - trigger: time

@@ -24,8 +24,8 @@ with several. `response_variable` receives the submission result, including
 `job_id`, `filename`, `bytes`, `state` and `submitted_at`; it does not wait for
 physical printing to complete.
 
-The path must be readable by Home Assistant and inside `www/`, a configured media
-directory, or `allowlist_external_dirs`. For a separate folder, merge this into
+The path must be readable by Home Assistant and inside a private media
+directory or a folder in `allowlist_external_dirs`. For a separate folder, merge this into
 `configuration.yaml` and restart Home Assistant:
 
 ```yaml
@@ -34,8 +34,9 @@ homeassistant:
     - /srv/documents
 ```
 
-Use a private media/allowlisted directory for private documents. Home Assistant's
-`www/` directory is web-served. Paths refer to the Home Assistant host/container,
+Existing actions that print from `www/` still work and log a warning. Anyone
+with the URL can download these files without signing in. Move them to a
+private folder and update your actions. Paths refer to the Home Assistant host/container,
 not the computer or phone running the dashboard.
 
 ## Action fields

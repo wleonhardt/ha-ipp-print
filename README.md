@@ -10,6 +10,9 @@ your settings, and follow its progress without leaving Home Assistant.
 Pairs with [eSCL Scan](https://github.com/wleonhardt/ha-escl-scan) for matching
 Scan and Print controls on the same dashboard.
 
+For [local file actions](docs/automations.md), keep documents in a private
+media folder outside `www`.
+
 ## Before you start
 
 - **Home Assistant 2024.12 or newer.**

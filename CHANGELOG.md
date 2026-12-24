@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 semver-ish `0.x`.
 
+## [0.12.5] - 2026-12-23
+
+### Privacy
+
+The Print file action now warns in the Home Assistant log when a document
+comes from `www`, including through a symlink. The warning omits the file name
+and path. Existing actions still print.
+
+Move private documents to a private media folder or an allowed private directory
+and update the paths in your automations. Anyone with a `www` file's URL can
+download it without signing in.
+
 ## [0.12.4] - 2026-11-16
 
 ### Fixed
