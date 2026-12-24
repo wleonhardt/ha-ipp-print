@@ -130,7 +130,10 @@ async def test_busy_refuses_before_reading_body_and_keeps_read_only_routes_avail
         first = asyncio.create_task(view.post(_blocked_upload(entered, release, hass_admin_user)))
         try:
             await asyncio.wait_for(entered.wait(), 2)
-            refused = SimpleNamespace(multipart=AsyncMock(side_effect=AssertionError("body read")))
+            refused = SimpleNamespace(
+                multipart=AsyncMock(side_effect=AssertionError("body read")),
+                get={"hass_user": hass_admin_user}.get,
+            )
             response = await view.post(refused)
             assert response.status == 409 and response.keep_alive is False
             refused.multipart.assert_not_awaited()

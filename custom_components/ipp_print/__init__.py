@@ -764,8 +764,17 @@ class PrintView(HomeAssistantView):
     async def post(self, request: web.Request) -> web.Response:
         # Refuse before touching the body so an unconfigured install doesn't
         # buffer a 50 MiB upload just to answer 503.
-        if not _live_entries(self._hass):
+        printers = _live_entries(self._hass)
+        if not printers:
             return self.json_message("integration not configured", status_code=503)
+
+        # The target may follow the file. Reject users with no controllable
+        # printer before admission, then check the actual target after parsing.
+        if not any(_permitted(self._hass, request, live, POLICY_CONTROL)
+                   for live in printers.values()):
+            response = self.json_message("Printer access denied", status_code=403)
+            response.force_close()
+            return response
 
         try:
             with _document_slot(self._hass):

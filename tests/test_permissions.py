@@ -41,13 +41,25 @@ async def test_selected_printer_permissions(hass, hass_client, hass_admin_user):
     await _setup_two(hass)
     client = await hass_client()
     target = "sensor.test_printer_current_job_2"
-    with patch.object(hass_admin_user.permissions, "check_entity", return_value=False) as check:
+    with patch.object(hass_admin_user.permissions, "check_entity",
+                      side_effect=lambda sensor, policy: sensor != target) as check:
         response = await client.get("/api/ipp_print/capabilities", params={"entity_id": target})
         assert response.status == 403
         check.assert_called_with(target, POLICY_READ)
         response = await client.post("/api/ipp_print/print", data=_form(PDF, entity_id=target))
         assert response.status == 403
         check.assert_called_with(target, POLICY_CONTROL)
+        response = await client.post("/api/ipp_print/cancel", json={"job_id": 42, "entity_id": target})
+        assert response.status == 403
+        check.assert_called_with(target, POLICY_CONTROL)
+
+
+async def test_read_only_rejected_before_document_admission(hass, hass_client, hass_read_only_access_token):
+    await _setup(hass)
+    client = await hass_client(hass_read_only_access_token)
+    with patch("custom_components.ipp_print._document_slot") as slot:
+        assert (await client.post("/api/ipp_print/print", data=_form(PDF))).status == 403
+        slot.assert_not_called()
 
 
 async def test_ordinary_controller_can_print_and_cancel(hass, hass_client):
