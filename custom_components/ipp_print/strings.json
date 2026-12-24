@@ -100,7 +100,7 @@
   "services": {
     "print_file": {
       "name": "Print file",
-      "description": "Send a file on the Home Assistant host to a printer. Target the printer's job sensor (or device); optional when only one printer is configured. Use a private media directory or a private folder in allowlist_external_dirs.",
+      "description": "Print a host file as an administrator or a Home Assistant automation without a user ID. Target the printer's job sensor (or device); optional when only one printer is configured. Use a private media directory or a private folder in allowlist_external_dirs.",
       "fields": {
         "path": {
           "name": "Path",

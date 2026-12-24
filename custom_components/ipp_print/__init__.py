@@ -27,7 +27,7 @@ from homeassistant.core import (
     ServiceResponse,
     SupportsResponse,
 )
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
@@ -669,6 +669,12 @@ async def _read_submission_file(hass: HomeAssistant, path: str) -> bytes:
 
 def _make_print_file_handler(hass: HomeAssistant):
     async def _handle(call: ServiceCall) -> ServiceResponse:
+        # HA 2024.12's admin service helper cannot return optional job responses.
+        # Follow HA's admin policy here, before admitting a host filesystem read.
+        if call.context.user_id is not None:
+            user = await hass.auth.async_get_user(call.context.user_id)
+            if user is None or not user.is_active or not user.is_admin:
+                raise Unauthorized(context=call.context)
         try:
             with _document_slot(hass):
                 return await _print_file(call)

@@ -3,7 +3,11 @@
 [Documentation](README.md) · [HTTP API](api.md)
 
 Use **IPP Print: Print file** (`ipp_print.print_file`) to print a file already
-on the Home Assistant host. No access token is needed for this action.
+on the Home Assistant host. This action reads host files, so it accepts calls from
+administrators and Home Assistant system calls without a user ID. A script or
+automation that forwards a user ID is subject to the same administrator check.
+Review who can trigger automations and use fixed, trusted paths. For ordinary
+users with printer control, use the dashboard to upload their own files.
 
 ## Print a local file
 

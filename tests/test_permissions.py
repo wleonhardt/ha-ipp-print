@@ -67,3 +67,35 @@ async def test_ordinary_controller_can_print_and_cancel(hass, hass_client):
             patch.object(printer, "cancel_job", AsyncMock(return_value=0)):
         assert (await client.post("/api/ipp_print/print", data=_form(PDF))).status == 200
         assert (await client.post("/api/ipp_print/cancel", json={"job_id": 42})).status == 200
+
+
+@pytest.mark.parametrize("caller", ["unknown", "readonly", "controller", "admin", "system"])
+async def test_host_file_policy(
+    hass, hass_admin_user, hass_read_only_user, tmp_path, caller
+):
+    from homeassistant.core import Context
+    from homeassistant.exceptions import Unauthorized
+
+    entry = await _setup(hass)
+    controller = MockUser(groups=[await hass.auth.async_get_group(GROUP_ID_USER)]).add_to_hass(hass)
+    user_id = {"unknown": "missing", "readonly": hass_read_only_user.id,
+               "controller": controller.id, "admin": hass_admin_user.id, "system": None}[caller]
+    path = tmp_path / "private.pdf"
+    path.write_bytes(PDF)
+    hass.config.allowlist_external_dirs = {str(tmp_path)}
+    printer = hass.data[DOMAIN][entry.entry_id]["client"]
+    with patch.object(printer, "print_job", AsyncMock(return_value=OK_RESULT)) as submit, \
+            patch.object(JobCoordinator, "_ensure_poll_loop"):
+        call = hass.services.async_call(
+            DOMAIN, "print_file", {"path": str(path)}, blocking=True,
+            return_response=True, context=Context(user_id=user_id, parent_id="trigger"),
+        )
+        if caller in ("admin", "system"):
+            assert (await call)["job_id"] == 42
+            submit.assert_awaited_once()
+        else:
+            with patch("custom_components.ipp_print._read_submission_file") as read:
+                with pytest.raises(Unauthorized):
+                    await call
+                read.assert_not_called()
+            submit.assert_not_awaited()
