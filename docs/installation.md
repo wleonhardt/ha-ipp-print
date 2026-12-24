@@ -32,9 +32,16 @@ Enter the hostname or IP address separately from the port and path.
 | Verify TLS certificate | Off | Enable for an endpoint with a certificate trusted by Home Assistant. |
 | Allow legacy cipher suites | Off | Enable only for a device that needs older TLS ciphers, such as some HP LaserJets. |
 
-TLS encrypts the connection. **Verify TLS certificate** additionally checks the
-server certificate; it is off by default to accommodate self-signed devices.
-Legacy ciphers are an explicit per-device option and are never enabled automatically.
+**Plain IPP sends documents and HTTP Basic credentials without encryption.**
+For confidential printing, use TLS and turn on **Verify TLS certificate**.
+With verification off, TLS encrypts traffic but does not confirm the printer's
+identity. Verification remains off by default for self-signed printers.
+
+Use a hostname covered by the certificate and a certificate authority trusted by
+the Home Assistant runtime. If the printer cannot provide this, consider a
+trusted print server and protect its connection to the printer too. Use a
+dedicated account with only the required queue permissions. Legacy ciphers
+reduce TLS security and remain an explicit per-device compatibility option.
 
 Change saved connection details through the integration's **Configure / Options**
 action in **Settings → Devices & services**. Copies, paper and other job settings belong to the [card or print action](printing.md), not the connection form.

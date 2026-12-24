@@ -130,3 +130,13 @@ async def test_close_during_session_initialization_does_not_leak():
     assert session.closed
     with pytest.raises(p.IppError, match="unloaded"):
         await client._get_session()
+
+
+@pytest.mark.parametrize("verify", [True, False])
+@pytest.mark.parametrize("legacy", [True, False])
+def test_tls_identity_policy_is_independent_of_cipher_compatibility(verify, legacy):
+    import ssl
+
+    context = p._ssl_context(verify=verify, relaxed_ciphers=legacy)
+    assert context.check_hostname is verify
+    assert context.verify_mode == (ssl.CERT_REQUIRED if verify else ssl.CERT_NONE)

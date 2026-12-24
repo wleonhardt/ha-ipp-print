@@ -2,6 +2,8 @@
 from ipaddress import ip_address
 from unittest.mock import AsyncMock, patch
 
+import pytest
+
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -105,6 +107,7 @@ async def test_zeroconf_flow(hass):
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "zeroconf_confirm"
+    assert "without verifying" in result["description_placeholders"]["transport_warning"]
     assert result["description_placeholders"]["name"] == "Acme LaserJet 1000"
 
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
@@ -124,6 +127,7 @@ async def test_zeroconf_plain_ipp_uses_rp_path_and_no_tls(hass):
         context={"source": config_entries.SOURCE_ZEROCONF},
         data=_zc("_ipp._tcp.local.", port=631, rp="printers/office"),
     )
+    assert "without encryption" in result["description_placeholders"]["transport_warning"]
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"]["use_tls"] is False
@@ -294,3 +298,16 @@ async def test_plain_discovery_does_not_offer_tls_cipher_option(hass):
         data=_zc("_ipp._tcp.local.", port=631),
     )
     assert result["data_schema"]({}) == {}
+
+
+@pytest.mark.parametrize("tls,password,warn", [
+    (False, "private-password", True), (True, "private-password", False), (False, "", False),
+])
+async def test_plaintext_credentials_warning(hass, caplog, tls, password, warn):
+    entry = MockConfigEntry(domain=DOMAIN, data={
+        "host": "192.0.2.10", "use_tls": tls, "password": password,
+    })
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert ("Plain IPP sends the configured printer password" in caplog.text) is warn
+    assert "private-password" not in caplog.text

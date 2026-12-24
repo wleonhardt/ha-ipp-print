@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "IPP printer",
-        "description": "Connect to a network printer via IPP.",
+        "description": "Use verified TLS for confidential documents. **Plain IPP sends documents and passwords without encryption.**",
         "data": {
           "host": "Hostname or IP",
           "port": "Port",
@@ -17,21 +17,21 @@
         "data_description": {
           "port": "443 for IPPS, 631 for IPP, 80 for plain HTTP.",
           "path": "Usually /ipp/print. CUPS queues use /printers/QUEUE.",
-          "use_tls": "On for IPPS/HTTPS printers, off for plain IPP.",
+          "use_tls": "Encrypt traffic to the printer with IPPS/HTTPS. Plain IPP provides no encryption.",
           "user": "Sent as the IPP requesting-user-name. `anonymous` works for most printers.",
-          "password": "Only if the printer requires HTTP basic auth.",
-          "verify_tls": "Leave off for self-signed certificates (most consumer printers).",
-          "relaxed_ciphers": "Enable if the log shows SSLV3_ALERT_HANDSHAKE_FAILURE (some HP LaserJets only offer non-PFS ciphers)."
+          "password": "Use a dedicated printer password only over verified TLS. HTTP Basic sends reusable credentials.",
+          "verify_tls": "Check the printer’s identity against a trusted certificate. With this off, TLS encrypts traffic without verifying the printer.",
+          "relaxed_ciphers": "Older ciphers reduce TLS security. Enable only if required by the printer."
         }
       },
       "zeroconf_confirm": {
         "title": "Discovered IPP printer",
-        "description": "Add **{name}** at {host} to Home Assistant? Uses anonymous IPP without certificate verification; adjust later under Configure.",
+        "description": "Add **{name}** at {host} to Home Assistant? {transport_warning} Setup uses anonymous access. Review settings under Configure before printing.",
         "data": {
           "relaxed_ciphers": "Allow legacy cipher suites"
         },
         "data_description": {
-          "relaxed_ciphers": "For older devices that fail the secure connection check, including some HP LaserJets. Enables older cipher suites for this device; TLS stays enabled. Leave off unless needed."
+          "relaxed_ciphers": "For older devices that fail the secure connection check, including some HP LaserJets. Older cipher suites reduce security. TLS stays enabled. Leave off unless needed."
         }
       }
     },
@@ -48,6 +48,7 @@
     "step": {
       "init": {
         "title": "IPP printer options",
+        "description": "Use verified TLS for confidential documents. **Plain IPP sends documents and passwords without encryption.**",
         "data": {
           "host": "Hostname or IP",
           "port": "Port",
@@ -61,11 +62,11 @@
         "data_description": {
           "port": "443 for IPPS, 631 for IPP, 80 for plain HTTP.",
           "path": "Usually /ipp/print. CUPS queues use /printers/QUEUE.",
-          "use_tls": "On for IPPS/HTTPS printers, off for plain IPP.",
+          "use_tls": "Encrypt traffic to the printer with IPPS/HTTPS. Plain IPP provides no encryption.",
           "user": "Sent as the IPP requesting-user-name. `anonymous` works for most printers.",
-          "password": "Only if the printer requires HTTP basic auth.",
-          "verify_tls": "Leave off for self-signed certificates (most consumer printers).",
-          "relaxed_ciphers": "Enable if the log shows SSLV3_ALERT_HANDSHAKE_FAILURE (some HP LaserJets only offer non-PFS ciphers)."
+          "password": "Use a dedicated printer password only over verified TLS. HTTP Basic sends reusable credentials.",
+          "verify_tls": "Check the printer’s identity against a trusted certificate. With this off, TLS encrypts traffic without verifying the printer.",
+          "relaxed_ciphers": "Older ciphers reduce TLS security. Enable only if required by the printer."
         }
       }
     }

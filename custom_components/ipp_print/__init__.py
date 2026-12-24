@@ -138,6 +138,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     data = {**entry.data, **entry.options}
+    if not data.get(CONF_USE_TLS, True) and data.get(CONF_PASSWORD):
+        _LOGGER.warning(
+            "Plain IPP sends the configured printer password and documents without "
+            "encryption. Configure verified TLS before printing confidential documents"
+        )
     client = PrinterClient(
         host=data[CONF_HOST],
         port=data.get(CONF_PORT, DEFAULT_PORT),

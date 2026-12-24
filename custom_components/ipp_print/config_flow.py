@@ -264,6 +264,11 @@ class IppPrintConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={
                 "name": self._discovered_name,
                 "host": self._discovered[CONF_HOST],
+                "transport_warning": (
+                    "TLS encrypts documents without verifying the printer’s identity."
+                    if self._discovered[CONF_USE_TLS]
+                    else "Plain IPP sends documents without encryption."
+                ),
                 "error_detail": self._last_error,
             },
         )
