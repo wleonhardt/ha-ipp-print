@@ -47,7 +47,9 @@ and **Rows: Auto**.
 
 For HTTP 403, check the user's permissions on the printer’s current-job sensor.
 Read access permits capability queries. Printing and cancellation require control.
-If a local file action is refused, check which user ID the action carries.
+For a local file action, check [how printing starts](automations.md#who-can-print-host-files).
+A directly invoked script carries the caller's user ID and requires an administrator.
+An automation runs with its own system context, including when run manually.
 A non-administrator with printer control can upload a file using the card.
 
 ## Collect diagnostics

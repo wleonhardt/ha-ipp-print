@@ -3,16 +3,32 @@
 [Documentation](README.md) · [HTTP API](api.md)
 
 Use **IPP Print: Print file** (`ipp_print.print_file`) to print a file already
-on the Home Assistant host. This action reads host files, so it accepts calls from
-administrators and Home Assistant system calls without a user ID. A script or
-automation that forwards a user ID is subject to the same administrator check.
-Review who can trigger automations and use fixed, trusted paths. For ordinary
-users with printer control, use the dashboard to upload their own files.
+on the Home Assistant host. Dashboard users with printer control can upload
+their own files without gaining access to host documents.
 
-Moving an automation to a private folder leaves any old copies in `www`
-accessible to anyone with their URL. Remove public copies you no longer need
-and review other web shares and backups separately. The warning only covers
-Home Assistant's `www` directory.
+## Who can print host files
+
+IPP Print checks the user ID on the action call. If present, it must identify an
+active administrator. Home Assistant system calls without a user ID are allowed.
+The following behavior was tested on Home Assistant 2024.12.0 and 2026.2.3.
+
+| How printing starts | Which permission applies |
+| --- | --- |
+| A user calls the action or directly runs a script | The caller must be an administrator. |
+| A schedule, state change or event triggers an automation | The automation runs in a new system context, even when a user caused the change. |
+| A user runs an automation manually | Anyone allowed to run that automation can initiate its configured print action. |
+| An automation calls a script | The script inherits the automation's system context. |
+
+**Treat a print automation as permission to print the documents it selects.**
+Review who can edit or run it and who can influence its triggers. Prefer a
+fixed printer and a fixed path in a dedicated private folder. If the filename
+must vary, use a trusted source and restrict selection to the intended documents.
+Home Assistant's directory allowlist applies to all of these calls.
+
+Moving a document to private storage and updating the automation leaves any
+remaining copies in `www` accessible to anyone with their URL. Remove public
+copies you no longer need and review other web shares and backups separately.
+The warning only covers Home Assistant's `www` directory.
 
 ## Print a local file
 
@@ -76,7 +92,10 @@ Check the printer queue before retrying an uncertain outcome.
 
 First enable eSCL Scan's [copy-to-folder option](https://github.com/wleonhardt/ha-escl-scan/blob/main/docs/scanning.md#save-scans-to-a-folder)
 with a folder such as `/media/scans` that Home Assistant is allowed to read.
-This example prints every successful folder copy. Use a folder whose files will
+This example trusts the event's `copied_to` path and prints every successful
+folder copy. Use it only if you trust the event producers and everyone who can
+supply files to that folder. Otherwise use a fixed, reviewed document path.
+Use a folder whose files will
 remain available; a Paperless consume folder may remove them before Print reads them.
 
 Paste this as one automation in the automation editor's YAML mode. Replace the
