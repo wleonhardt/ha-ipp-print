@@ -78,7 +78,15 @@ on the printer accepting the request and cannot retrieve pages already printed.
 Expand **Recent activity** to see up to **ten outcomes per printer**, retained
 for **seven days from submission**. Each record includes the filename, reported
 outcome, completed count and timestamps. It survives a dashboard refresh or Home
-Assistant restart. Documents are not retained and there is no reprint action.
+Assistant restart. IPP Print does not keep an upload archive or offer a
+reprint action. People who can read the sensor can see recent filenames.
+[Recorder and job events](automations.md#document-metadata-and-history) have
+separate retention rules.
+
+For sensitive files, choose a neutral filename and check the destination before
+pressing Print. The printer or CUPS server receives the document, including
+embedded metadata, and may retain spool files or job history. Review retention
+on each queue, use secure release where available and collect output promptly.
 
 The card reconnects to jobs still tracked by the running integration. Restarting
 Home Assistant or reloading the integration stops active tracking; it does not

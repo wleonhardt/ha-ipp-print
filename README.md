@@ -10,8 +10,11 @@ your settings, and follow its progress without leaving Home Assistant.
 Pairs with [eSCL Scan](https://github.com/wleonhardt/ha-escl-scan) for matching
 Scan and Print controls on the same dashboard.
 
-For [local file actions](docs/automations.md), keep documents in a private
-media folder outside `www`.
+Dashboard printing and cancellation require control of the printer’s **Current
+job** sensor. [Local file actions](docs/automations.md) require an administrator
+or a Home Assistant system call without a user ID. Keep documents outside
+`www` in a private folder and use [verified TLS](docs/installation.md) for
+confidential printing.
 
 ## Before you start
 

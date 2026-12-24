@@ -9,6 +9,11 @@ automation that forwards a user ID is subject to the same administrator check.
 Review who can trigger automations and use fixed, trusted paths. For ordinary
 users with printer control, use the dashboard to upload their own files.
 
+Moving an automation to a private folder leaves any old copies in `www`
+accessible to anyone with their URL. Remove public copies you no longer need
+and review other web shares and backups separately. The warning only covers
+Home Assistant's `www` directory.
+
 ## Print a local file
 
 ```yaml

@@ -338,6 +338,7 @@ def test_file_read_rejects_special_files(tmp_path):
 @pytest.mark.parametrize("source", ["public", "alias", "private"])
 async def test_document_privacy_warning(hass, tmp_path, caplog, source):
     await _setup(hass)
+    caplog.set_level("INFO", logger="custom_components.ipp_print")
     hass.config.config_dir = str(tmp_path)
     hass.config.allowlist_external_dirs = {str(tmp_path)}
     folder = tmp_path / ("www" if source != "private" else "www-private")
@@ -357,7 +358,11 @@ async def test_document_privacy_warning(hass, tmp_path, caplog, source):
     submit.assert_awaited_once()
     warnings = [r.message for r in caplog.records if "Printing from www" in r.message]
     assert len(warnings) == int(source != "private")
-    assert all("confidential" not in msg and str(path) not in msg for msg in warnings)
+    messages = [r.getMessage() for r in caplog.records
+                if r.name.startswith("custom_components.ipp_print")]
+    assert any("tracking new job" in msg for msg in messages)
+    assert all("confidential" not in msg and path.name not in msg and str(tmp_path) not in msg
+               for msg in messages)
 
 
 def test_document_api_requires_authentication():

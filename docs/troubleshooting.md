@@ -43,6 +43,13 @@ should be investigated. If history expansion moves the neighboring card, use
 [one Vertical stack per card](dashboard.md#put-scan-and-print-beside-each-other)
 and **Rows: Auto**.
 
+## Permission denied after upgrading
+
+For HTTP 403, check the user's permissions on the printer’s current-job sensor.
+Read access permits capability queries. Printing and cancellation require control.
+If a local file action is refused, check which user ID the action carries.
+A non-administrator with printer control can upload a file using the card.
+
 ## Collect diagnostics
 
 1. Open **Settings → Devices & services → IPP Print**.
