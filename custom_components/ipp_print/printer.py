@@ -790,10 +790,9 @@ class PrinterClient:
             return "Printer does not support preflight validation; settings are sent with fidelity."
         self._validate_supported = True
         if response.status != 0:
-            fields = ", ".join(response.attributes((5,)))[:240]
-            raise IppError("printer refused the selected settings during validation"
-                           + (f": {fields}" if fields else "")
-                           + f" (ipp_status=0x{response.status:04x})")
+            # Unsupported attribute names and values are supplied by the printer.
+            # Only propagate the status for user-facing validation guidance.
+            raise IppStatusError("Printer settings validation failed", response.status)
         return None
 
     async def cancel_job(self, job_id: int) -> int:

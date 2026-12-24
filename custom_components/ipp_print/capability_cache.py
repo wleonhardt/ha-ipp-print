@@ -46,8 +46,17 @@ def failure_message(exc: Exception) -> str:
         return "printer authentication failed (check user/password)"
     if category == "http":
         return f"printer returned HTTP {details['http_status']}"
-    if category == "ipp_rejected":
-        return f"printer rejected the operation (IPP {details['ipp_status']})"
+    if isinstance(exc, IppStatusError):
+        # RFC 8011 Appendix B. Validate-Job can report substitutions even on
+        # success. The submitter requires exact settings before sending a file.
+        guidance = {
+            0x0001: "the printer would ignore or substitute settings. Review the selected options",
+            0x0002: "the printer would change conflicting settings. Choose compatible options",
+            0x040A: "unsupported document format. Convert the file to a supported format",
+            0x040B: "unsupported print settings. Check copies, sides and paper size",
+            0x040E: "conflicting print settings. Check the paper, tray and duplex combination",
+        }.get(exc.status, "printer rejected the operation")
+        return f"{guidance} (IPP {details['ipp_status']})"
     return {
         "tls": "TLS connection failed (check certificate and TLS settings)",
         "timeout": "printer request timed out",

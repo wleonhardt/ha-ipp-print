@@ -21,6 +21,8 @@ semver-ish `0.x`.
 
 - Routine job logs omit filenames and printer reasons. File and communication
   errors give guidance without exposing paths or raw exception messages.
+- Settings validation reports the numeric IPP status and guidance for common
+  refusals without displaying printer-supplied attribute names or values.
 - New Recorder sensor history excludes filenames, byte counts, print settings,
   reasons and warnings. Live sensor data, events and recent activity remain
   available. Existing history and backups are unchanged.

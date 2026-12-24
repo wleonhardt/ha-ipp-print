@@ -562,7 +562,10 @@ async def _submit(
         try:
             validation_warning = await client.validate_job(document_format=document_format, **options)
         except Exception as exc:
-            raise SubmitError(f"Settings validation failed: {failure_message(exc)}. No print job was submitted", 400) from None
+            raise SubmitError(
+                f"Settings validation failed: {failure_message(exc)}. No print job was submitted",
+                400,
+            ) from None
 
     if document_format == "image/jpeg":
         document = ensure_jpeg_app_segment(document)

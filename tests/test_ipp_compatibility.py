@@ -172,3 +172,36 @@ async def test_service_format_caches_are_bounded_and_evictions_drain():
 ])
 def test_media_keyword_dimensions_are_exact(media, expected):
     assert p.media_dimensions(media) == expected
+
+
+@pytest.mark.parametrize("status,guidance", [
+    (0x0001, "ignore or substitute"),
+    (0x0002, "change conflicting settings"),
+    (0x040A, "unsupported document format"),
+    (0x040B, "unsupported print settings"),
+    (0x040E, "conflicting print settings"),
+    (0x0500, "printer rejected the operation"),
+])
+async def test_validation_guidance_is_status_only(hass, hass_client, caplog, status, guidance):
+    from test_views import PDF, _form, _setup
+
+    entry = await _setup(hass)
+    printer = hass.data["ipp_print"][entry.entry_id]["client"]
+    http = await hass_client()
+    form = _form(PDF, filename="private-document.pdf")
+    form.add_field("copies", "2")
+    raw = _resp(status, b"\x05" + p._attr(0x44, b"private-field", b"private-value"))
+    # Use the real validator with only the wire transport stubbed.
+    with patch.object(printer, "validate_job", VALIDATE.__get__(printer)), \
+            patch.object(printer, "_post_ipp", AsyncMock(return_value=raw)) as post, \
+            patch.object(printer, "print_job") as submit:
+        response = await http.post("/api/ipp_print/print", data=form)
+    assert response.status == 400
+    body = await response.json()
+    assert body["job_may_exist"] is False
+    assert "No print job was submitted" in body["message"]
+    assert guidance in body["message"]
+    assert f"IPP 0x{status:04x}" in body["message"]
+    assert "private-" not in str(body) + caplog.text
+    post.assert_awaited_once()
+    submit.assert_not_called()
