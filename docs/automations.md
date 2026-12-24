@@ -164,3 +164,26 @@ failure, and have a ten-second deadline; they do not print a test document.
 The sensor follows the newest submitted job while events continue for other
 tracked jobs. A reload/restart stops active tracking; it does not cancel jobs
 already accepted by the printer. See [recent activity](printing.md#recent-activity-and-restarts).
+
+### Document metadata and history
+
+The live sensor and both job events include the document name. Use a neutral
+`job_name` for sensitive local files. Starting with 0.12.6, new Recorder sensor
+history also excludes `filename`, `bytes`, `requested_settings`, `state_reasons`
+and `warning`. Existing history, backups and automation traces are unchanged.
+
+Recorder handles custom events separately. To keep job events out of its
+database, merge these exclusions into your existing Recorder configuration.
+Automations can still listen for live events.
+
+```yaml
+recorder:
+  exclude:
+    event_types:
+      - ipp_print_job_state_changed
+      - ipp_print_job_completed
+```
+
+Review [Recorder retention and filters](https://www.home-assistant.io/integrations/recorder/)
+before changing an existing configuration. The seven-day activity limit applies
+only to IPP Print's own recent activity.

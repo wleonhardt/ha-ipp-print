@@ -69,7 +69,12 @@ class PrinterJobSensor(SensorEntity):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = JOB_STATES
     _attr_should_poll = False
-    _unrecorded_attributes = frozenset({"recent_activity", "device_connection"})
+    # Keep live dashboard fields available without copying document details
+    # into state history. Custom job events have a separate Recorder policy.
+    _unrecorded_attributes = frozenset({
+        "recent_activity", "device_connection", "filename", "bytes",
+        "requested_settings", "state_reasons", "warning",
+    })
 
     def __init__(self, entry: ConfigEntry, data: dict) -> None:
         self._connection = data.get("connection")
