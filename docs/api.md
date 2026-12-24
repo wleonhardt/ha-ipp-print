@@ -4,7 +4,13 @@
 
 Use the `ipp_print.print_file` action for files already on the Home Assistant
 host. The HTTP endpoints support external clients and dashboard uploads. All
-require Home Assistant authentication; ordinary authenticated users may call them.
+require Home Assistant authentication. Capabilities require read permission on
+the selected printer’s current-job sensor. Printing and cancellation require
+control permission on that sensor, including when the printer is implicit.
+Any authorized controller can request cancellation of a tracked active job,
+including one submitted by another user or automation. A successful request
+cannot recall pages already printed. Missing authentication returns 401 and
+insufficient printer permissions return 403.
 
 ## Endpoints
 

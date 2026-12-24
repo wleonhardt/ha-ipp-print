@@ -104,7 +104,7 @@ async def test_upload_and_service_share_document_slot(hass, hass_client, tmp_pat
             await first
 
 
-def _blocked_upload(entered, release):
+def _blocked_upload(entered, release, hass_admin_user):
     from types import SimpleNamespace
 
     chunks = [PDF, b""]
@@ -116,10 +116,10 @@ def _blocked_upload(entered, release):
 
     part = SimpleNamespace(name="file", filename="doc.pdf", read_chunk=AsyncMock(side_effect=read_chunk))
     reader = SimpleNamespace(next=AsyncMock(side_effect=[part, None]))
-    return SimpleNamespace(multipart=AsyncMock(return_value=reader))
+    return SimpleNamespace(multipart=AsyncMock(return_value=reader), get={"hass_user": hass_admin_user}.get)
 
 
-async def test_busy_refuses_before_reading_body_and_keeps_read_only_routes_available(hass, hass_client):
+async def test_busy_refuses_before_reading_body_and_keeps_read_only_routes_available(hass, hass_admin_user, hass_client):
     from types import SimpleNamespace
 
     await _setup(hass)
@@ -127,7 +127,7 @@ async def test_busy_refuses_before_reading_body_and_keeps_read_only_routes_avail
     view = integration.PrintView(hass)
     with patch.object(integration.PrinterClient, "print_job", new=AsyncMock(return_value=OK_RESULT)), \
             patch.object(JobCoordinator, "_ensure_poll_loop"):
-        first = asyncio.create_task(view.post(_blocked_upload(entered, release)))
+        first = asyncio.create_task(view.post(_blocked_upload(entered, release, hass_admin_user)))
         try:
             await asyncio.wait_for(entered.wait(), 2)
             refused = SimpleNamespace(multipart=AsyncMock(side_effect=AssertionError("body read")))
@@ -180,10 +180,10 @@ async def test_failed_upload_releases_slot_without_automatic_resend(
 
 
 @pytest.mark.parametrize("kind", ["cancel", "disconnect"])
-async def test_interrupted_body_releases_slot(hass, hass_client, kind):
+async def test_interrupted_body_releases_slot(hass, hass_admin_user, hass_client, kind):
     await _setup(hass)
     entered, release = asyncio.Event(), asyncio.Event()
-    request = _blocked_upload(entered, release)
+    request = _blocked_upload(entered, release, hass_admin_user)
     if kind == "disconnect":
         async def disconnected():
             raise ConnectionResetError("upload disconnected")
@@ -341,13 +341,13 @@ async def test_service_read_failure_releases_slot(hass, hass_client, tmp_path, e
         pj.assert_awaited_once()
 
 
-async def test_reload_cannot_reset_an_upload_slot(hass, hass_client):
+async def test_reload_cannot_reset_an_upload_slot(hass, hass_admin_user, hass_client):
     entry = await _setup(hass)
     entered, release = asyncio.Event(), asyncio.Event()
     view = integration.PrintView(hass)
     with patch.object(integration.PrinterClient, "print_job", new=AsyncMock(return_value=OK_RESULT)) as pj, \
             patch.object(JobCoordinator, "_ensure_poll_loop"):
-        first = asyncio.create_task(view.post(_blocked_upload(entered, release)))
+        first = asyncio.create_task(view.post(_blocked_upload(entered, release, hass_admin_user)))
         try:
             await asyncio.wait_for(entered.wait(), 2)
             assert await hass.config_entries.async_reload(entry.entry_id)
@@ -364,7 +364,7 @@ async def test_reload_cannot_reset_an_upload_slot(hass, hass_client):
 
 
 @pytest.mark.parametrize("kind", ["http", "service"])
-async def test_canceled_submission_releases_slot_without_resend(hass, hass_client, tmp_path, kind):
+async def test_canceled_submission_releases_slot_without_resend(hass, hass_admin_user, hass_client, tmp_path, kind):
     await _setup(hass)
     path = tmp_path / "document.pdf"
     path.write_bytes(PDF)
@@ -385,7 +385,7 @@ async def test_canceled_submission_releases_slot_without_resend(hass, hass_clien
             body_entered, body_release = asyncio.Event(), asyncio.Event()
             body_release.set()
             first = asyncio.create_task(integration.PrintView(hass).post(
-                _blocked_upload(body_entered, body_release)))
+                _blocked_upload(body_entered, body_release, hass_admin_user)))
         try:
             await asyncio.wait_for(entered.wait(), 2)
             first.cancel()

@@ -16,6 +16,7 @@ from typing import Any
 from aiohttp import web
 import voluptuous as vol
 
+from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
@@ -161,6 +162,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         hass.data.setdefault(DOMAIN, {})
         hass.data[DOMAIN][entry.entry_id] = {
+            "entry_id": entry.entry_id,
             "client": client,
             "coordinator": coordinator,
             "connection": connection,
@@ -403,6 +405,19 @@ def _entry_for_entity(hass: HomeAssistant, entity_id: str | None) -> dict | None
     if reg_entry is None or reg_entry.platform != DOMAIN:
         raise SubmitError(f"{entity_id} is not an IPP Print entity", 404)
     return _pick_entry(hass, {reg_entry.config_entry_id})
+
+
+def _job_sensor(hass: HomeAssistant, live: dict) -> str | None:
+    """Resolve the authoritative sensor even for an implicit or device target."""
+    return er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, f"{live['entry_id']}_current_job"
+    )
+
+
+def _permitted(hass: HomeAssistant, request: web.Request, live: dict, policy: str) -> bool:
+    user = request.get("hass_user")
+    sensor = _job_sensor(hass, live)
+    return bool(user and user.is_active and sensor and user.permissions.check_entity(sensor, policy))
 
 
 async def _format_cache(live: dict, document_format: str) -> CapabilityCache:
@@ -826,6 +841,8 @@ class PrintView(HomeAssistantView):
         if live is None:
             return self.json_message("integration not configured", status_code=503)
 
+        if not _permitted(self._hass, request, live, POLICY_CONTROL):
+            return self.json_message("Printer access denied", status_code=403)
         fmt = sniff_format(buf)
         if fmt is None:
             return self.json_message(
@@ -871,6 +888,8 @@ class CapabilitiesView(HomeAssistantView):
             return self.json_message(str(exc), status_code=exc.status)
         if live is None:
             return self.json_message("integration not configured", status_code=503)
+        if not _permitted(self._hass, request, live, POLICY_READ):
+            return self.json_message("Printer access denied", status_code=403)
         cache = live["capability_cache"]
         if cache.closed:
             return self.json_message("integration unloaded", status_code=503)
@@ -879,11 +898,7 @@ class CapabilitiesView(HomeAssistantView):
         live["printer_info"] = await cache.async_get()
         if cache.closed:
             return self.json_message("integration unloaded", status_code=503)
-        if not entity_id:
-            entry_id = next(key for key, data in _live_entries(self._hass).items() if data is live)
-            entity_id = next((entry.entity_id for entry in er.async_entries_for_config_entry(
-                er.async_get(self._hass), entry_id
-            ) if entry.domain == "sensor"), None)
+        entity_id = _job_sensor(self._hass, live)
         return self.json(capability_snapshot(cache, entity_id))
 
 
@@ -923,6 +938,8 @@ class CancelView(HomeAssistantView):
             return self.json_message(str(exc), status_code=exc.status)
         if live is None:
             return self.json_message("integration not configured", status_code=503)
+        if not _permitted(self._hass, request, live, POLICY_CONTROL):
+            return self.json_message("Printer access denied", status_code=403)
         coordinator = live["coordinator"]
         # Only jobs this integration submitted may be cancelled through HA —
         # not arbitrary printer-side job ids.
