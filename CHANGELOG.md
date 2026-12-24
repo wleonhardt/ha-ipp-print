@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 semver-ish `0.x`.
 
+## [0.12.6] - Unreleased
+
+### Security
+
+- Printer capabilities require read access to the current-job sensor.
+  Dashboard and HTTP printing and shared cancellation require control access.
+- **Local file action permission change.** Calls carrying a user ID now require
+  an administrator. Home Assistant calls without a user ID continue to work.
+  Check scripts that forward a user ID. Other users with printer control
+  can upload their own files from the dashboard.
+- Setup and options explain transport risks. Plain IPP with a configured
+  password logs a warning. Saved TLS settings and defaults are unchanged.
+
+### Privacy
+
+- Routine job logs omit filenames and printer reasons. File and communication
+  errors give guidance without exposing paths or raw exception messages.
+- New Recorder sensor history excludes filenames, byte counts, print settings,
+  reasons and warnings. Live sensor data, events and recent activity remain
+  available. Existing history and backups are unchanged.
+- Printing from `www` still warns and continues for authorized actions.
+
 ## [0.12.5] - 2026-12-23
 
 ### Privacy
