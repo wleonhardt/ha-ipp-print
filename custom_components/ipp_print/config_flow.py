@@ -18,6 +18,7 @@ try:  # HA ≥ 2025.2
 except ImportError:  # pragma: no cover - older cores
     from homeassistant.components.zeroconf import ZeroconfServiceInfo
 
+from .capability_cache import failure_message
 from .const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -162,7 +163,7 @@ class IppPrintConfigFlow(ConfigFlow, domain=DOMAIN):
                 info = await _probe(user_input)
             except Exception as exc:  # network/TLS/auth/IPP errors
                 errors["base"] = "cannot_connect"
-                self._last_error = str(exc)
+                self._last_error = failure_message(exc)
             else:
                 if self._identity_configured(_normalize_uuid(info.uuid), user_input):
                     return self.async_abort(reason="already_configured")
@@ -237,7 +238,7 @@ class IppPrintConfigFlow(ConfigFlow, domain=DOMAIN):
                 info = await _probe(self._discovered)
             except Exception as exc:
                 errors["base"] = "cannot_connect"
-                self._last_error = str(exc)
+                self._last_error = failure_message(exc)
             else:
                 if self._identity_configured(_normalize_uuid(info.uuid), self._discovered):
                     return self.async_abort(reason="already_configured")

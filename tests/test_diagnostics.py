@@ -188,3 +188,37 @@ async def test_diagnostics_before_setup_are_safe(hass):
     assert diag["capability_queries"] == {"generic": None, "formats": []}
     assert diag["last_blocked_submission"] is None
     assert "private" not in json.dumps(diag) and "secret" not in json.dumps(diag)
+
+
+async def test_job_logs_omit_names_reasons_and_raw_errors(hass, caplog):
+    entry = await _setup(hass)
+    coordinator = hass.data["ipp_print"][entry.entry_id]["coordinator"]
+    secret = "CONFIDENTIAL-document.pdf"
+    caplog.set_level("INFO", logger="custom_components.ipp_print")
+    with patch.object(JobCoordinator, "_ensure_poll_loop"), \
+            patch.object(integration.PrinterClient, "get_job_attrs", side_effect=OSError(secret)), \
+            patch.object(integration.PrinterClient, "cancel_job", side_effect=OSError(secret)):
+        job = coordinator.track(job_id=17, filename=secret, bytes_sent=12)
+        await coordinator._poll_one(job)
+        assert not await coordinator.async_cancel(17)
+        coordinator._mark_terminal(job, "completed", secret)
+    assert "tracking new job 17" in caplog.text
+    assert "printer connection failed" in caplog.text
+    assert "reached terminal state completed" in caplog.text
+    assert secret not in caplog.text
+
+
+@pytest.mark.parametrize("preflight", [True, False])
+async def test_private_transport_errors(hass, hass_client, caplog, validation_result, preflight):
+    await _setup(hass)
+    http = await hass_client()
+    secret = "private-document-secret"
+    if preflight:
+        validation_result.side_effect = OSError(secret)
+    with patch.object(integration.PrinterClient, "print_job", side_effect=OSError(secret)) as submit:
+        response = await http.post("/api/ipp_print/print", data=jpeg_form())
+    body = await response.json()
+    assert body["job_may_exist"] is (not preflight)
+    assert submit.await_count == int(not preflight)
+    assert "printer connection failed" in body["message"]
+    assert secret not in str(body) + caplog.text

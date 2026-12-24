@@ -62,12 +62,12 @@ from .const import (
     ensure_jpeg_app_segment,
     sniff_format,
 )
-from .capability_cache import CapabilityCache
+from .capability_cache import CapabilityCache, failure_message
 from .capabilities import capability_snapshot, validate_copies
 from .connection import DeviceConnection
 from .diagnostics import record_blocked_format_probe
 from .coordinator import JobCoordinator
-from .printer import ORIENTATIONS, SCALINGS, SIDES, IppError, IppHttpError, PrinterClient, PrinterInfo, media_dimensions
+from .printer import ORIENTATIONS, SCALINGS, SIDES, PrinterClient, PrinterInfo, media_dimensions
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -557,7 +557,7 @@ async def _submit(
         try:
             validation_warning = await client.validate_job(document_format=document_format, **options)
         except Exception as exc:
-            raise SubmitError(f"{exc}. No print job was submitted", 400) from exc
+            raise SubmitError(f"Settings validation failed: {failure_message(exc)}. No print job was submitted", 400) from None
 
     if document_format == "image/jpeg":
         document = ensure_jpeg_app_segment(document)
@@ -570,19 +570,14 @@ async def _submit(
             # though media-default is loaded and sides-supported lists it.
             **options,
         )
-    except IppError as exc:
-        _LOGGER.warning("IPP submission failed: %s", exc)
-        detail = str(exc)
-        if not isinstance(exc, IppHttpError):
-            detail += "; the printer may have accepted the job; check its queue before retrying"
-        raise SubmitError(detail, 502, job_may_exist=True) from exc
     except Exception as exc:
-        _LOGGER.exception("IPP submission failed")
+        detail = failure_message(exc)
+        _LOGGER.warning("IPP submission failed: %s", detail)
         raise SubmitError(
-            f"IPP submission failed: {type(exc).__name__}: {str(exc)[:120]}; "
-            "the printer may have accepted the job; check its queue before retrying",
+            f"IPP submission failed: {detail}. The printer may have accepted the job. "
+            "Please check its queue before retrying",
             502, job_may_exist=True,
-        ) from exc
+        ) from None
 
     if result.ipp_status not in (0x0000, 0x0001, 0x0002):
         if result.ipp_status == 0x040B:
@@ -622,20 +617,24 @@ async def _submit(
     }
 
 
+class _DocumentError(ValueError):
+    """A document validation error safe to show without filesystem details."""
+
+
 def _read_file_capped(path: str) -> bytes:
     """Executor helper: read a file, refusing anything over the upload cap."""
     p = Path(path)
     file_stat = p.stat()
     if not stat.S_ISREG(file_stat.st_mode):
-        raise ValueError(f"{path} is not a regular file")
+        raise _DocumentError("Document is not a regular file")
     if file_stat.st_size > MAX_UPLOAD_BYTES:
-        raise ValueError(
-            f"{path} exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MiB limit"
+        raise _DocumentError(
+            f"Document exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MiB limit"
         )
     with p.open("rb") as handle:
         document = handle.read(MAX_UPLOAD_BYTES + 1)
     if len(document) > MAX_UPLOAD_BYTES:
-        raise ValueError(f"{path} exceeds the upload limit")
+        raise _DocumentError("Document exceeds the upload limit")
     return document
 
 
@@ -695,27 +694,29 @@ def _make_print_file_handler(hass: HomeAssistant):
             raise ServiceValidationError("IPP Print is not configured")
 
         path = call.data[ATTR_PATH]
-        if not await hass.async_add_executor_job(hass.config.is_allowed_path, path):
-            raise ServiceValidationError(
-                "path is not allowed. Use a private media directory or add a private "
-                "folder to allowlist_external_dirs"
-            )
         try:
+            if not await hass.async_add_executor_job(hass.config.is_allowed_path, path):
+                raise ServiceValidationError(
+                    "path is not allowed. Use a private media directory or add a private "
+                    "folder to allowlist_external_dirs"
+                )
             if await hass.async_add_executor_job(_public_input, hass, path):
                 _LOGGER.warning(
                     "Printing from www. Anyone with the URL can download the file without "
                     "signing in. Move the document to a private folder and update the action"
                 )
             document = await _read_submission_file(hass, path)
-        except FileNotFoundError as exc:
-            raise ServiceValidationError(f"file not found: {path}") from exc
-        except (OSError, ValueError) as exc:
-            raise ServiceValidationError(f"cannot read {path}: {exc}") from exc
+        except FileNotFoundError:
+            raise ServiceValidationError("file not found. Check the document path") from None
+        except _DocumentError as exc:
+            raise ServiceValidationError(str(exc)) from None
+        except (OSError, ValueError, RuntimeError):
+            raise ServiceValidationError("Cannot read document. Check path and permissions") from None
 
         fmt = call.data.get(ATTR_DOCUMENT_FORMAT) or sniff_format(document)
         if not fmt:
             raise ServiceValidationError(
-                f"cannot identify the document type of {path}; pass "
+                "cannot identify the document type. Pass "
                 f"{ATTR_DOCUMENT_FORMAT} explicitly (e.g. application/octet-stream)"
             )
         filename = _safe_filename(call.data.get(ATTR_JOB_NAME) or Path(path).name, fmt)
@@ -834,8 +835,8 @@ class PrintView(HomeAssistantView):
             return response
         except SubmitError as exc:
             return self.json_message(str(exc), status_code=exc.status)
-        except Exception as exc:
-            _LOGGER.warning("bad multipart body: %s", exc)
+        except Exception:
+            _LOGGER.warning("Invalid multipart upload")
             return self.json_message("invalid multipart body", status_code=400)
         if "file" not in seen:
             return self.json_message("missing 'file' field", status_code=400)

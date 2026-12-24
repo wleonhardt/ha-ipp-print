@@ -11,7 +11,7 @@ import custom_components.ipp_print as integration
 from custom_components.ipp_print import capability_cache as cache_module
 from custom_components.ipp_print.const import DOMAIN
 from custom_components.ipp_print.coordinator import JobCoordinator
-from custom_components.ipp_print.printer import JobSubmissionResult
+from custom_components.ipp_print.printer import IppError, JobSubmissionResult
 
 OK_RESULT = JobSubmissionResult(
     ipp_status=0, job_id=42, job_state=3, job_state_name="pending", raw=b""
@@ -76,7 +76,7 @@ async def test_duplex_uses_advertised_default_media(hass, www, default_media, pr
 
 async def test_duplex_probe_failure_does_not_submit_stale_media(hass, www, printer_attrs):
     await _setup(hass)
-    printer_attrs.side_effect = integration.IppError("printer offline")
+    printer_attrs.side_effect = IppError("printer offline")
     with patch.object(integration.PrinterClient, "print_job", new=AsyncMock()) as pj:
         with pytest.raises(HomeAssistantError, match="No print job was submitted"):
             await hass.services.async_call(
@@ -363,3 +363,13 @@ async def test_document_privacy_warning(hass, tmp_path, caplog, source):
 def test_document_api_requires_authentication():
     for view in (integration.PrintView, integration.CapabilitiesView, integration.CancelView):
         assert view.requires_auth is True
+
+
+@pytest.mark.parametrize("failure", [FileNotFoundError, PermissionError, ValueError])
+async def test_document_errors_hide_path(hass, www, failure):
+    await _setup(hass)
+    with patch.object(integration, "_read_file_capped", side_effect=failure(str(www))):
+        with pytest.raises(ServiceValidationError) as error:
+            await hass.services.async_call(DOMAIN, "print_file", {"path": str(www)}, blocking=True)
+    assert www.name not in str(error.value)
+    assert str(www.parent) not in str(error.value)

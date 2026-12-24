@@ -82,7 +82,7 @@ async def test_user_flow_cannot_connect(hass, printer_attrs):
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "cannot_connect"}
-    assert "no route to host" in result["description_placeholders"]["error_detail"]
+    assert "printer connection failed" in result["description_placeholders"]["error_detail"]
 
 
 async def test_second_printer_allowed(hass):

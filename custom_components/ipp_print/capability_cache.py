@@ -38,6 +38,27 @@ def _failure_details(exc: Exception) -> dict:
     return {"category": "protocol" if isinstance(exc, IppError) else "unexpected"}
 
 
+def failure_message(exc: Exception) -> str:
+    """Share the diagnostic allowlist with logs and user-facing errors."""
+    details = _failure_details(exc)
+    category = details["category"]
+    if category == "authentication":
+        return "printer authentication failed (check user/password)"
+    if category == "http":
+        return f"printer returned HTTP {details['http_status']}"
+    if category == "ipp_rejected":
+        return f"printer rejected the operation (IPP {details['ipp_status']})"
+    return {
+        "tls": "TLS connection failed (check certificate and TLS settings)",
+        "timeout": "printer request timed out",
+        "connection": "printer connection failed",
+        "invalid_response": "invalid printer response",
+        "invalid_data": "invalid printer data",
+        "protocol": "printer protocol error",
+        "unexpected": "unexpected printer communication error",
+    }[category]
+
+
 class CapabilityCache[T]:
     """Serialize refreshes, retain stale data, and never poll in the background."""
 

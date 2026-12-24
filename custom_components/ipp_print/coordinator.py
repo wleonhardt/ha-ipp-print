@@ -25,6 +25,7 @@ from typing import Any, Callable
 from homeassistant.core import HomeAssistant
 
 from .activity import PrintActivity
+from .capability_cache import failure_message
 
 from .printer import (
     JobAttributes,
@@ -140,7 +141,7 @@ class JobCoordinator:
         self.activity.record(job)
         self._notify()
         self._ensure_poll_loop()
-        _LOGGER.info("tracking new job %s (%s)", job_id, filename)
+        _LOGGER.info("tracking new job %s", job_id)
         return job
 
     def _ensure_poll_loop(self) -> None:
@@ -227,7 +228,7 @@ class JobCoordinator:
             job.fail_count += 1
             _LOGGER.warning(
                 "Get-Job-Attributes failed for %s (%d/%d): %s",
-                job.job_id, job.fail_count, MAX_POLL_FAILURES, exc,
+                job.job_id, job.fail_count, MAX_POLL_FAILURES, failure_message(exc),
             )
             if job.fail_count >= MAX_POLL_FAILURES:
                 self._mark_terminal(job, "unknown", "printer-unreachable")
@@ -270,10 +271,7 @@ class JobCoordinator:
         job.state_reasons = reasons
         job.finished_at = datetime.now(timezone.utc)
         self.activity.record(job)
-        _LOGGER.info(
-            "job %s reached terminal state %s (%s)",
-            job.job_id, state, reasons or "no reason",
-        )
+        _LOGGER.info("job %s reached terminal state %s", job.job_id, state)
         self._fire(EVENT_JOB_STATE_CHANGED, job)
         self._fire(EVENT_JOB_COMPLETED, job)
         self._notify()
@@ -298,7 +296,7 @@ class JobCoordinator:
             try:
                 status = await self._client.cancel_job(job_id)
             except Exception as exc:
-                _LOGGER.warning("Cancel-Job failed for %s: %s", job_id, exc)
+                _LOGGER.warning("Cancel-Job failed for %s: %s", job_id, failure_message(exc))
                 return False
             _LOGGER.info("Cancel-Job %s returned IPP status 0x%04x", job_id, status)
             if status in (0x0000, 0x0001, 0x0002):
